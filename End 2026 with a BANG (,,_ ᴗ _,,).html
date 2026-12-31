@@ -1,0 +1,233 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>End 2026 with a BANG (,,&gt; ᴗ &lt;,,)</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #0b0b2a;
+      color: white;
+      font-family: "Courier New", monospace;
+      text-align: center;
+    }
+    canvas { display: block; touch-action: none; cursor: pointer; }
+    .words {
+      position: fixed;
+      top: 24px;
+      width: 100%;
+      pointer-events: none; /* lets clicks pass through to the sky */
+    }
+    h1 { font-size: clamp(22px, 5vw, 44px); margin: 0 12px; }
+    p { font-size: 18px; }
+    .face { white-space: nowrap; } /* keeps the face together */
+    .zodiac {
+      position: fixed;
+      bottom: 16px;
+      width: 100%;
+      height: 150px;
+      pointer-events: none;
+    }
+    .animal {
+      position: absolute;
+      width: 100%;
+      animation: swap 8s ease-in-out infinite;
+    }
+    .emoji {
+      font-size: 80px;
+      filter: drop-shadow(0 0 8px #ffd93d) drop-shadow(0 0 22px #ff4d1f);
+    }
+    .name { font-size: 18px; font-weight: bold; color: #ffb347; }
+    .goat { animation-delay: -4s; } /* takes turns with the horse */
+    @keyframes swap {
+      0%, 35% { opacity: 1; transform: scale(1); }
+      50%, 85% { opacity: 0; transform: scale(0.3) rotate(20deg); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    /* After midnight the goat stays */
+    .newyear .animal { animation: none; transition: all 2s; }
+    .newyear .horse { opacity: 0; transform: scale(0.3); }
+  </style>
+</head>
+<body>
+  <div class="words">
+    <h1>End 2026 with a BANG<br><span class="face">(,,&gt; ᴗ &lt;,,)</span></h1>
+    <p id="countdown"></p>
+    <p>Click or tap the sky for fireworks and sound!</p>
+  </div>
+  <canvas id="sky"></canvas>
+  <div class="zodiac" id="zodiac">
+    <div class="animal horse">
+      <div class="emoji">🐎</div>
+      <div class="name">2026: Fire Horse</div>
+    </div>
+    <div class="animal goat">
+      <div class="emoji">🐐</div>
+      <div class="name">2027: Fire Goat</div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("sky");
+    const ctx = canvas.getContext("2d");
+    const countdown = document.getElementById("countdown");
+
+    // Make the sky fill the window
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    const colors = ["#ff6b9d", "#ffd93d", "#6bffb8", "#6bc5ff", "#c77dff"];
+    let rockets = [];
+    let sparks = [];
+
+    // Sounds are made with code, so no audio files are needed
+    let audio = null;
+
+    // Browsers only allow sound after a click or tap
+    function startSound() {
+      if (!audio) audio = new AudioContext();
+      audio.resume();
+    }
+
+    // Rising whistle for a rocket
+    function whistle() {
+      if (!audio || audio.state !== "running") return;
+      const now = audio.currentTime;
+      const tone = audio.createOscillator();
+      const volume = audio.createGain();
+      tone.frequency.setValueAtTime(400, now);
+      tone.frequency.exponentialRampToValueAtTime(1200, now + 0.5);
+      volume.gain.setValueAtTime(0.05, now);
+      volume.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+      tone.connect(volume).connect(audio.destination);
+      tone.start(now);
+      tone.stop(now + 0.5);
+    }
+
+    // BANG: a burst of fading, muffled static
+    function bang() {
+      if (!audio || audio.state !== "running") return;
+      const length = Math.floor(audio.sampleRate * 0.8);
+      const buffer = audio.createBuffer(1, length, audio.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 3);
+      }
+      const noise = audio.createBufferSource();
+      const filter = audio.createBiquadFilter();
+      const volume = audio.createGain();
+      noise.buffer = buffer;
+      filter.type = "lowpass";
+      filter.frequency.value = 900;
+      volume.gain.value = 0.4;
+      noise.connect(filter).connect(volume).connect(audio.destination);
+      noise.start();
+    }
+
+    // Send a rocket from the bottom toward (x, y)
+    function launch(x, y) {
+      const color = colors[Math.floor(Math.random() * colors.length)];
+      rockets.push({ x: x, y: canvas.height, targetY: y, color: color });
+      whistle();
+    }
+
+    // Turn a rocket into a ring of sparks
+    function explode(rocket) {
+      bang();
+      for (let i = 0; i < 80; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 5;
+        sparks.push({
+          x: rocket.x,
+          y: rocket.y,
+          dx: Math.cos(angle) * speed,
+          dy: Math.sin(angle) * speed,
+          life: 1,
+          color: rocket.color
+        });
+      }
+    }
+
+    function drawDot(x, y, size, color) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Runs about 60 times a second
+    let lastTime = 0;
+    function animate(time) {
+      requestAnimationFrame(animate);
+      if (time - lastTime < 15) return; // same speed on fast screens
+      lastTime = time;
+
+      // A see-through layer leaves glowing trails
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "rgba(11, 11, 42, 0.2)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (const rocket of rockets) {
+        rocket.y -= 10;
+        drawDot(rocket.x, rocket.y, 3, rocket.color);
+        if (rocket.y <= rocket.targetY) explode(rocket);
+      }
+      rockets = rockets.filter(r => r.y > r.targetY);
+
+      for (const spark of sparks) {
+        spark.x += spark.dx;
+        spark.y += spark.dy;
+        spark.dy += 0.05; // gravity
+        spark.life -= 0.012; // fade out
+        ctx.globalAlpha = Math.max(spark.life, 0);
+        drawDot(spark.x, spark.y, 2, spark.color);
+      }
+      sparks = sparks.filter(s => s.life > 0);
+    }
+    requestAnimationFrame(animate);
+
+    canvas.addEventListener("pointerdown", e => {
+      startSound();
+      launch(e.clientX, e.clientY);
+    });
+
+    // Count down to January 1, 2027 (months start at 0)
+    const newYear = new Date(2027, 0, 1);
+
+    function updateCountdown() {
+      const left = newYear - new Date();
+      if (left <= 0) {
+        countdown.textContent = "HAPPY 2027!! 🎉";
+        document.getElementById("zodiac").classList.add("newyear");
+        return;
+      }
+      const hours = Math.floor(left / 3600000);
+      const minutes = Math.floor(left / 60000) % 60;
+      const seconds = Math.floor(left / 1000) % 60;
+      countdown.textContent = `${hours}h ${minutes}m ${seconds}s until 2027`;
+    }
+    updateCountdown();
+    setInterval(updateCountdown, 1000);
+
+    // Automatic fireworks: a few before midnight, lots after
+    function autoShow() {
+      launch(
+        Math.random() * canvas.width,
+        canvas.height * (0.2 + Math.random() * 0.4)
+      );
+      const wait = new Date() >= newYear ? 250 : 1500;
+      setTimeout(autoShow, wait);
+    }
+    autoShow();
+  </script>
+</body>
+</html>
+
+</body></html>
